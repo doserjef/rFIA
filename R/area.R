@@ -55,14 +55,18 @@ area <- function(db, grpBy = NULL, polys = NULL, returnSpatial = FALSE,
     tEst <- tEst %>%
       dplyr::group_by(!!!grpSyms) %>%
       dplyr::summarize(dplyr::across(dplyr::everything(), \(x) sum(x, na.rm = TRUE)))
+    # The denominator is grouped by YEAR and, when polys are given, the
+    # polygon columns (so PERC_AREA and nPlots_AREA_DEN are per polygon).
+    aGrpBy <- out[names(out) == 'aGrpBy'][[1]]
+    aGrpSyms <- dplyr::syms(aGrpBy)
     aEst <- aEst %>%
-      dplyr::group_by(YEAR) %>%
+      dplyr::group_by(!!!aGrpSyms) %>%
       dplyr::summarize(dplyr::across(dplyr::everything(), \(x) sum(x, na.rm = TRUE))) %>%
-      dplyr::select(YEAR, fad_mean, fad_var, nPlots.y)
+      dplyr::select(!!!aGrpSyms, fad_mean, fad_var, nPlots.y)
 
     # Bring them together
     tEst <- tEst %>%
-      dplyr::left_join(aEst, by = 'YEAR') %>%
+      dplyr::left_join(aEst, by = aGrpBy) %>%
       # Renaming, computing ratios, and SE
       dplyr::mutate(PERC_AREA = fa_mean / fad_mean,
                     AREA_TOTAL = fa_mean,

@@ -64,6 +64,7 @@ areaStarter <- function(x, db, grpBy_quo = NULL, polys = NULL,
 
   # Convert grpBy to character
   grpBy <- grpByToChar(db, grpBy_quo)
+  aGrpBy <- NULL
 
   # Unique plot ID through time (pltID)
   if (byPlot | condList) {
@@ -80,6 +81,10 @@ areaStarter <- function(x, db, grpBy_quo = NULL, polys = NULL,
     # is not always the case.
     sfCol <- attr(polys, 'sf_column')
     grpBy <- c(grpBy, names(polys)[names(polys) != sfCol])
+    # The area denominator (land area, for PERC_AREA and nPlots_AREA_DEN) is
+    # estimated separately within each polygon, so it is grouped by the
+    # polygon columns only.
+    aGrpBy <- names(polys)[names(polys) != sfCol]
 
     # Do the intersection
     db <- arealSumPrep2(db, grpBy, polys, nCores, remote)
@@ -260,8 +265,9 @@ areaStarter <- function(x, db, grpBy_quo = NULL, polys = NULL,
       as.data.frame()
 
     # Total land area in areaDomain and landType, for proportions
+    aGrpSyms <- dplyr::syms(aGrpBy)
     a <- data %>%
-      dplyr::distinct(PLT_CN, CONDID, .keep_all = TRUE) %>%
+      dplyr::distinct(PLT_CN, CONDID, !!!aGrpSyms, .keep_all = TRUE) %>%
       # Plots whose conditions were all dropped by the land type/areaDomain
       # filter upstream (db$COND) survive this left_join as a CONDID = NA row.
       # They correctly contribute 0 area (via na.rm = TRUE downstream), but
@@ -270,7 +276,7 @@ areaStarter <- function(x, db, grpBy_quo = NULL, polys = NULL,
       dplyr::filter(!is.na(CONDID)) %>%
       dtplyr::lazy_dt() %>%
       dplyr::mutate(fad = CONDPROP_UNADJ * pDI) %>%
-      dplyr::select(PLT_CN, AREA_BASIS = PROP_BASIS, fad) %>%
+      dplyr::select(PLT_CN, AREA_BASIS = PROP_BASIS, !!!aGrpSyms, fad) %>%
       as.data.frame()
 
     # Filter to only contain plots with treeDomain = 1 so sample size
@@ -293,11 +299,11 @@ areaStarter <- function(x, db, grpBy_quo = NULL, polys = NULL,
 
       # Sum variable(s) up to plot-level and adjust for non-response
       tPlt <- sumToPlot(t, pops, grpBy)
-      aPlt <- sumToPlot(a, pops, NULL)
+      aPlt <- sumToPlot(a, pops, aGrpBy)
 
       # Adding YEAR to groups
       grpBy <- c('YEAR', grpBy)
-      aGrpBy <- c('YEAR')
+      aGrpBy <- c('YEAR', aGrpBy)
 
 
       # Sum variable(s) up to strata then estimation unit level
@@ -305,7 +311,7 @@ areaStarter <- function(x, db, grpBy_quo = NULL, polys = NULL,
       tEst <- eu.sums$x
       aEst <- eu.sums$y
 
-      out <- list(tEst = tEst, aEst = aEst, grpBy = grpBy)
+      out <- list(tEst = tEst, aEst = aEst, grpBy = grpBy, aGrpBy = aGrpBy)
     }
   }
   return(out)

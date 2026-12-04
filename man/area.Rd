@@ -17,7 +17,7 @@ area(db, grpBy = NULL, polys = NULL, returnSpatial = FALSE,
 
 \item{grpBy}{variables from PLOT, PLOTGEOM, COND, or TREE tables to group estimates by (NOT quoted). Multiple grouping variables should be combined with \code{c()}, and grouping will occur heirarchically. For example, to produce seperate estimates for each ownership group within methods of stand regeneration, specify \code{c(STDORGCD, OWNGRPCD)}. Note: grouping by \code{SUBP} produces each subplot's share of the plot-level per-acre estimate, not a re-weighted, subplot-local density -- see Details.}
 
-  \item{polys}{\code{sp} or \code{sf} Polygon/MultiPolgyon object; Areal units to bin data for estimation. Separate estimates will be produced for regions encompassed by each areal unit. FIA plot locations will be reprojected to match projection of \code{polys} object.}
+  \item{polys}{\code{sp} or \code{sf} Polygon/MultiPolgyon object; Areal units to bin data for estimation. Separate estimates will be produced for regions encompassed by each areal unit. PERC_AREA and nPlots_AREA_DEN are computed within each areal unit. FIA plot locations will be reprojected to match projection of \code{polys} object.}
 
   \item{returnSpatial}{logical; if TRUE, merge population estimates with \code{polys} and return as \code{sf} multipolygon object. When \code{byPlot = TRUE}, return plot-level estimates as \code{sf} spatial points.}
 

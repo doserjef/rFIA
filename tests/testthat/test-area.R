@@ -76,6 +76,83 @@ test_that('plot.out is a ggplot', {
   expect_s3_class(plot.out, 'gg')
 })
 
+# Test 7b -----------------------------
+# With polys, the area denominator (PERC_AREA, nPlots_AREA_DEN) must be
+# estimated within each polygon, not across all polygons combined (GitHub
+# issue #69). Each polygon's result must equal what area() returns when that
+# polygon is supplied alone.
+test_that("area() with polys estimates the denominator within each polygon", {
+  out <- as.data.frame(area(fiaRI_mr, polys = countiesRI, byLandType = TRUE,
+                            landType = 'all'))
+  expect_gt(length(unique(out$nPlots_AREA_DEN)), 1)
+  # byLandType components sum to 100% within each county
+  pct <- tapply(out$PERC_AREA, out$COUNTY, sum)
+  expect_equal(as.numeric(pct), rep(100, length(pct)))
+  for (cty in countiesRI$COUNTY) {
+    one <- as.data.frame(area(fiaRI_mr,
+                              polys = countiesRI[countiesRI$COUNTY == cty, ],
+                              byLandType = TRUE, landType = 'all'))
+    cols <- c('landType', 'PERC_AREA', 'PERC_AREA_SE', 'AREA_TOTAL',
+              'nPlots_AREA_NUM', 'nPlots_AREA_DEN')
+    ref <- one[order(one$landType), cols]
+    got <- out[out$COUNTY == cty, cols]
+    got <- got[order(got$landType), ]
+    rownames(ref) <- rownames(got) <- NULL
+    expect_equal(got, ref)
+  }
+})
+
+# Test 7c -----------------------------
+# With polys and grpBy, the denominator is still the polygon's land base, so
+# PERC_AREA sums to 100 across grpBy groups within each polygon.
+test_that("area() with polys and grpBy estimates the denominator within each polygon", {
+  out <- as.data.frame(area(fiaRI_mr, polys = countiesRI, grpBy = OWNGRPCD,
+                            landType = 'forest'))
+  pct <- tapply(out$PERC_AREA, out$COUNTY, sum)
+  expect_equal(as.numeric(pct), rep(100, length(pct)))
+  for (cty in countiesRI$COUNTY) {
+    one <- as.data.frame(area(fiaRI_mr,
+                              polys = countiesRI[countiesRI$COUNTY == cty, ],
+                              grpBy = OWNGRPCD, landType = 'forest'))
+    cols <- c('OWNGRPCD', 'PERC_AREA', 'PERC_AREA_SE', 'AREA_TOTAL',
+              'nPlots_AREA_NUM', 'nPlots_AREA_DEN')
+    ref <- one[order(one$OWNGRPCD), cols]
+    got <- out[out$COUNTY == cty, cols]
+    got <- got[order(got$OWNGRPCD), ]
+    rownames(ref) <- rownames(got) <- NULL
+    expect_equal(got, ref)
+  }
+})
+
+# Test 7d -----------------------------
+# Overlapping polygons: a plot inside both polygons counts in each one's
+# denominator, so each polygon's result still equals running it alone.
+test_that("area() with overlapping polys estimates each polygon's denominator separately", {
+  inner <- countiesRI[countiesRI$COUNTY == 'providence', ]
+  outer <- countiesRI[countiesRI$COUNTY %in% c('providence', 'kent'), ]
+  ov <- sf::st_sf(NAME = c('providence', 'providence_kent'),
+                  geometry = c(sf::st_geometry(inner), sf::st_union(outer)))
+  # A plot in both polygons gives duplicate PLOT rows, so the PLOT-COND join
+  # in areaStarter() raises dplyr's many-to-many warning (same on master)
+  out <- suppressWarnings(as.data.frame(area(fiaRI_mr, polys = ov,
+                                             byLandType = TRUE,
+                                             landType = 'all')))
+  for (nm in ov$NAME) {
+    one <- as.data.frame(area(fiaRI_mr, polys = ov[ov$NAME == nm, ],
+                              byLandType = TRUE, landType = 'all'))
+    cols <- c('landType', 'PERC_AREA', 'PERC_AREA_SE', 'AREA_TOTAL',
+              'nPlots_AREA_NUM', 'nPlots_AREA_DEN')
+    ref <- one[order(one$landType), cols]
+    got <- out[out$NAME == nm, cols]
+    got <- got[order(got$landType), ]
+    rownames(ref) <- rownames(got) <- NULL
+    expect_equal(got, ref)
+  }
+  # The larger polygon's denominator includes the smaller one's plots
+  den <- tapply(out$nPlots_AREA_DEN, out$NAME, unique)
+  expect_gt(den[['providence_kent']], den[['providence']])
+})
+
 # Internal consistency checks (no EVALIDator, no network needed) ----------
 # These only require the local FIADB extract cache, not network access, so
 # they still run when apps.fs.usda.gov is unreachable.
