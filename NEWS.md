@@ -1,3 +1,11 @@
+# rFIA v1.2.1
+
++ Updated `fsi()` to include two additional arguments: `normalFilter` and `disturbFilter`. These are logical variables that control the plots that are filtered out of the calculation of the maximum size-density curves. 
++ `growMort` was not reporting the sampling error for the net change ratio estimate. This is now reported as a column in the output.  
++ Fixed a spurious `dplyr` many-to-many join warning that could appear when using `grpBy` with `area()` and other estimation functions, depending on the plots in the database. The warning came from an internal check that the `grpBy` columns exist, so estimates were not affected.
++ Marked the joins in `getDesignInfo()` that repeat design information for each evaluation type as many-to-many, which avoids spurious `dplyr` warnings. Output is unchanged. `rFIA` now requires `dplyr` version 1.1.0 or later.
++ Fixed a bug in `growMort()` where totals (e.g., `MORT_TOTAL`, `AREA_TOTAL`) were about one third of the correct value when using `method = 'SMA'`, `'LMA'`, `'EMA'`, or `'ANNUAL'`. Plots were counted once for each of the three evaluation types `growMort()` uses (growth, mortality, and removals). Per-acre estimates and sampling errors for these methods also change, usually by a small amount, because strata with a single plot in a given year are now correctly merged. Estimates using `method = 'TI'` and all other functions were not affected.
+
 # rFIA v1.2.0
 
 This version implements a variety of updates to model estimation functions after a complete validation of the package's functionality. An extensive suite of unit tests are implemented for checking `rFIA` estimates with estimates from EVALIDator to ensure consistency of rFIA with updates in FIADB. This validation assessment fixed multiple bugs, particularly related to the reporting of sample sizes that were not always consistent dependent on different filtering criteria implemented in the estimation functions. Updates are broken down in the following based on specific functions.  

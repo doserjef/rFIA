@@ -302,6 +302,8 @@ utils::globalVariables(c('ADJ_FACTOR_MACR', 'ADJ_FACTOR_MICR', 'ADJ_FACTOR_SUBP'
                          "DRYBIO_BRANCH", "DRYBIO_STUMP_BARK", "DRYBIO_BOLE_BARK", "DRYBIO_SAWLOG", 
                          "DRYBIO_SAWLOG_BARK", "CARBON", "nPlots_AREA_DEN", "nPlots_AREA_NUM", "x.vars", "state.beg",
                          "COND_STATUS_CD1", "COND_STATUS_CD2", "COND_NONSAMPLE_REASN_CD", "SUBPTYP_GRM_SAW", 
-                         "TPAGROW_UNADJ_SAW", "COMPONENT_SAW"
+                         "TPAGROW_UNADJ_SAW", "COMPONENT_SAW", "AREA_TOTAL_MEAN", "CARB_ACRE_MEAN", 
+                         "CARB_TOTAL_MEAN", "CHNG_TPA_VAR", "band", "fun", "s12_carbon", "s1_prob", 
+                         "value", "nonzero"
 
 ))

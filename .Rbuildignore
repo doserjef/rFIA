@@ -17,3 +17,5 @@
 ^\.claude$
 ^CLAUDE\.md$
 \.lintr$
+^data-raw$
+^local_testing$

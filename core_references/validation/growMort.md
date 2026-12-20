@@ -372,6 +372,47 @@ identical with and without `bySizeClass` (317,569 rows either way), confirming n
 Full `test-growMort.R` suite re-run with no regressions. The identical bug (and fix) applies to
 `vitalRates()` -- see `vitalRates.md`.
 
+### 6. Annual plot counts tripled under `method != 'TI'`, making all totals about one third of the correct value [FIXED -- shared `R/util.R`]
+
+Found 2026-12-19 while checking whether `getDesignInfo()`'s many-to-many joins were intended (they
+are: an evaluation with several types gets one row per `EVAL_TYP`).
+
+**Root cause**: `handlePops()` (`R/util.R`) computed the annual plot counts `P2POINTCNT_INVYR` and
+`P2PNTCNT_EU_INVYR` with `dplyr::n()`, i.e., by counting rows. `growMort()` is the only estimator that
+requests three evaluation types at once (`GROW`, `MORT`, `REMV`), so `pops` had three rows per plot and
+every count was exactly 3x too high (all stratum-years, all four states). `mergeSmallStrata()` later
+reduces `pops` to one row per plot but keeps the inflated counts. This had two effects:
+
+- Plot counts are the denominators of the stratum means, so all `_TOTAL` columns, including
+  `AREA_TOTAL`, were about one third of the correct value under `SMA`/`LMA`/`EMA`/`ANNUAL`.
+- Strata with a single plot in a year looked like they had three, so `mergeSmallStrata()` never merged
+  them (RI 7, NC 8, CO 407, OR 336 stratum-years). Per-acre estimates and sampling errors were
+  therefore also slightly off, even though the factor of 3 cancels in the ratios.
+
+`method = 'TI'` does not use these counts and was not affected.
+
+**Fix**: count unique plots (`length(unique(PLT_CN))`) in both places. `handlePops()` output was
+identical before and after for the single evaluation types `CURR`, `VOL`, `GROW`, and `CHNG` in all four
+states (`DWM` was not compared).
+
+**Verification** (forest land, all trees, `mostRecent` evaluations; `MORT_TPA` is per acre per year):
+
+| State | `AREA_TOTAL` SMA / TI, before | after | `MORT_TOTAL` TI | SMA before | SMA after | `MORT_TPA` SMA before | after |
+|---|---|---|---|---|---|---|---|
+| RI | 0.323 | 0.930 | 1,513,592 | 467,327 | 1,386,555 | 3.9161 | 4.0306 |
+| NC | 0.336 | 1.009 | 52,555,155 | 16,393,729 | 48,992,153 | 2.6815 | 2.6672 |
+| CO | 0.332 | 0.984 | 72,312,775 | 24,827,126 | 73,052,646 | 3.3922 | 3.3668 |
+| OR | 0.328 | 0.977 | 63,694,712 | 21,085,393 | 62,650,782 | 2.2239 | 2.2208 |
+
+The earlier spot-check of `growMort()` under non-`TI` methods (`vitalRates.md`, "Fixed" #7) did not
+catch this. **Non-`TI` checks should compare totals with `TI`, not only per-acre ratios**, because an
+error common to the numerator and denominator cancels in a ratio.
+
+Regression tests: `test-growMort.R` Tests 22-24, plus a direct check of the counts in `test-util.R`
+that uses the bundled `fiaRI` data. Run against the unfixed code, these gave 24 and 2 failures,
+respectively. With the fix, the full `test-growMort.R` (256 assertions, network-backed) and
+`test-util.R` (87 assertions) suites pass.
+
 ## Notes
 
 ### `nPlots_TREE` is a single generic column, not a per-event plot count -- FIXED (follow-up pass)
@@ -420,12 +461,40 @@ TRUE` is a separate, untouched code path and does not return `nPlots_*` columns 
 behavior). Full `test-growMort.R` suite (124 assertions, network-backed) re-run with no
 regressions.
 
+## Non-TI method validation (SMA/LMA/EMA/ANNUAL)
+
+EVALIDator has no equivalent for these methods, so they are checked for internal consistency and
+bounded agreement with the validated `TI` estimates (see `tpa.md` for the full methodology). This is a
+partial pass, added with "Fixed" #6; see "Deferred to follow-up" for what remains. All results are
+post-fix, for the default forest land/all trees case with `stateVar = 'TPA'`.
+
+- **`AREA_TOTAL` vs. `TI`, 4 states** (Test 22): forest area is stable through time, so it should be
+  close to `TI` under every method. **Pass** at a 15% tolerance. `ANNUAL` is checked using the median
+  across panels, since single panels are noisy (RI ranges from 0.76 to 1.08).
+
+  | State | SMA / TI | LMA / TI | EMA / TI |
+  |---|---|---|---|
+  | RI | 0.930 | 0.954 | 0.988 |
+  | NC | 1.009 | 1.004 | 0.995 |
+  | CO | 0.984 | 0.978 | 0.974 |
+  | OR | 0.977 | 0.976 | 0.986 |
+
+- **`RECR_TOTAL`/`MORT_TOTAL` under SMA vs. `TI`, 4 states** (Test 23): **pass** at a 15% tolerance
+  (largest difference 9.9%, RI `RECR_TOTAL`). Other methods are not bounded here, because they weight
+  recent panels more heavily and differ from `TI` when rates change through time: OR `MORT_TOTAL` is
+  1.18x `TI` under `LMA` and 1.56x under `EMA`, consistent with its `ANNUAL` series rising from 0.55x
+  (2015) to 1.81x (2024).
+- **`nPlots_TREE`/`nPlots_AREA` under SMA match `TI` exactly, 4 states** (Test 23): **pass**.
+- **Internal identities, all methods, 4 states** (Test 24): `*_TOTAL / AREA_TOTAL == *_TPA` and
+  `CHNG = GROW + RECR - MORT - REMV` -- **pass**. These alone would not have caught "Fixed" #6.
+
 ## Deferred to follow-up (not covered this pass)
 
 - `byPlot = TRUE` aggregation reproducing the population-level estimate (only totals-vs-per-acre/
   the `CHNG` identity internal consistency was checked, same as every prior pass).
-- `method` options other than `'TI'` (EVALIDator has no equivalent; internal-consistency-only checks
-  per the plan, not yet added).
+- `method` options other than `'TI'`: partly covered, see "Non-TI method validation" above. Still to
+  add, following `vitalRates.md`: `EMA` approaching `SMA` as lambda approaches 1, `byPlot = TRUE`,
+  domain filters with `bySpecies`, and state variables other than `TPA`.
 - `bySizeClass` was only checked structurally (pre-existing `test-growMort.R` coverage), not against
   an EVALIDator size-class breakdown.
 - `CARB_AG`/`CARB_BG`/`CARB`/`BIO_BG`/`BIO`/`SAWVOL`/`SNDVOL` state variables were fixed (Fixed #2)
