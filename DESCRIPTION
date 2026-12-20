@@ -11,7 +11,7 @@ Encoding: UTF-8
 LazyData: true
 Depends: R (>= 4.1.0)
 Imports: 
-    dplyr (>= 1.0.0),
+    dplyr (>= 1.1.0),
     dtplyr (>= 1.0.0),
     tidyr (>= 1.0.0),
     stringr,
@@ -22,7 +22,8 @@ Imports:
     tidyselect (>= 1.0.0),
     rlang,
     ggplot2,
-    terra
+    terra, 
+    exactextractr
 Suggests: 
     knitr,
     rmarkdown,

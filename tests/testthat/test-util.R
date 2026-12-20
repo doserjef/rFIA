@@ -269,3 +269,30 @@ test_that("combineMR() handles the 0-row edge case for every method without warn
     expect_equal(nrow(out), 0)
   }
 })
+
+# Test handlePops() annual plot counts --------------------------------------
+# Annual plot counts must be the number of unique plots, including when several
+# evaluation types share an evaluation (growMort() uses GROW, MORT, and REMV).
+# In that case pops has one row per plot and type, and counting rows inflated
+# the counts threefold.
+test_that("handlePops() annual plot counts are unique plots for one or several evaluation types", {
+  data(fiaRI, envir = environment())
+  db <- clipFIA(fiaRI)
+  db$PLOT$PLT_CN <- db$PLOT$CN
+
+  for (evalType in list('VOL', 'GROW', c('GROW', 'MORT', 'REMV'))) {
+    pops <- as.data.frame(handlePops(db, evalType = evalType, method = 'SMA', mr = TRUE))
+    expect_setequal(pops$EVAL_TYP, paste0('EXP', evalType))
+
+    # Count unique plots independently of handlePops()
+    countPlots <- function(groupCols) {
+      ids <- do.call(paste, pops[c(groupCols, 'INVYR')])
+      as.numeric(tapply(pops$PLT_CN, ids, \(x) length(unique(x)))[ids])
+    }
+    label <- paste(evalType, collapse = '/')
+    expect_equal(as.numeric(pops$P2POINTCNT_INVYR), countPlots(c('EVALID', 'ESTN_UNIT_CN', 'STRATUM_CN')),
+                 label = paste(label, 'P2POINTCNT_INVYR'))
+    expect_equal(as.numeric(pops$P2PNTCNT_EU_INVYR), countPlots(c('EVALID', 'ESTN_UNIT_CN')),
+                 label = paste(label, 'P2PNTCNT_EU_INVYR'))
+  }
+})

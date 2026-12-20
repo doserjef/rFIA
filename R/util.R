@@ -181,7 +181,7 @@ grpByToChar <- function(db, grpBy_quo){
         error = function(cnd) {
           return(0)
         },
-        plt_quo[10,] %>% # Just the first row
+        plt_quo[0,] %>% # Only column names are needed
           dplyr::left_join(dplyr::select(db$COND, PLT_CN, names(db$COND)[names(db$COND) %in% names(db$PLOT) == FALSE]), by = 'PLT_CN') %>%
           dplyr::inner_join(dplyr::select(db$TREE, PLT_CN, names(db$TREE)[names(db$TREE) %in% c(names(db$PLOT), names(db$COND)) == FALSE]), by = 'PLT_CN') %>%
           dplyr::select(!!grpBy_quo)
@@ -208,7 +208,7 @@ grpByToChar <- function(db, grpBy_quo){
         error = function(cnd) {
           return(0)
         },
-        plt_quo[10,] %>% # Just the first row
+        plt_quo[0,] %>% # Only column names are needed
           dplyr::left_join(dplyr::select(db$COND, PLT_CN, names(db$COND)[names(db$COND) %in% names(db$PLOT) == FALSE]), by = 'PLT_CN') %>%
           dplyr::inner_join(dplyr::select(db$SEEDLING, PLT_CN, names(db$SEEDLING)[names(db$SEEDLING) %in% c(names(db$PLOT), names(db$COND)) == FALSE]), by = 'PLT_CN') %>%
           dplyr::select(!!grpBy_quo)
@@ -235,7 +235,7 @@ grpByToChar <- function(db, grpBy_quo){
         error = function(cnd) {
           return(0)
         },
-        plt_quo[10,] %>% # Just the first row
+        plt_quo[0,] %>% # Only column names are needed
           dplyr::left_join(dplyr::select(db$COND, PLT_CN, names(db$COND)[names(db$COND) %in% names(db$PLOT) == FALSE]), by = 'PLT_CN') %>%
           dplyr::select(!!grpBy_quo)
       )
@@ -649,11 +649,11 @@ handlePops <- function(db, evalType, method, mr, pltList = NULL, ga = FALSE) {
       dtplyr::lazy_dt() %>%
       # Count of plots by Stratum/INVYR
       dplyr::group_by(EVALID, ESTN_UNIT_CN, STRATUM_CN, INVYR) %>%
-      dplyr::mutate(P2POINTCNT_INVYR = dplyr::n()) %>%
+      dplyr::mutate(P2POINTCNT_INVYR = length(unique(PLT_CN))) %>%
       dplyr::ungroup() %>%
       # By unit / INVYR
       dplyr::group_by(EVALID, ESTN_UNIT_CN, INVYR) %>%
-      dplyr::mutate(P2PNTCNT_EU_INVYR = dplyr::n()) %>%
+      dplyr::mutate(P2PNTCNT_EU_INVYR = length(unique(PLT_CN))) %>%
       dplyr::ungroup() %>%
       as.data.frame() %>%
       # Also get P1 values by estimation unit and strata. 
@@ -2053,5 +2053,75 @@ pull_all_states <- function(con, schema) {
     dplyr::rename_with(stringr::str_to_upper) %>%
     dplyr::left_join(intData$stateNames, by = 'STATECD')
   return(allStates$STATEAB)
+}
+
+# Determine the USFS region (northern, southern, rockymountain, pacificnw) that
+# each polygon falls in. Region boundaries are stored in the internal fiaRegions
+# object (see data-raw/fiaRegions.R). Returns a character vector with one element
+# per polygon. Only CONUS is supported. Polygons that span multiple regions are not
+# allowed. To ignore small slivers from mismatched boundaries, a polygon is only
+# considered to span regions if more than tol of its area (relative to the area
+# falling within any region) is outside the region containing most of its area.
+# Used in carbonSAE(). 
+getPolyRegion <- function(polys, tol = 0.01) {
+  # Only the geometry is needed. Supports sf, sfc, and SpatVector objects.
+  geom <- sf::st_geometry(sf::st_as_sf(polys))
+  if (is.na(sf::st_crs(geom))) {
+    stop("polys must have a defined coordinate reference system")
+  }
+  if (length(geom) == 0) {
+    stop("polys contains no polygons")
+  }
+  if (!all(sf::st_dimension(geom) %in% 2)) {
+    stop("polys must only contain non-empty polygons")
+  }
+  # Z/M dimensions aren't needed
+  geom <- sf::st_zm(geom)
+  # Project first, then repair, as invalid geometries can't be intersected.
+  geom <- sf::st_make_valid(sf::st_transform(geom, sf::st_crs(fiaRegions)))
+
+  # Rows are polygons, columns are regions
+  regionNames <- fiaRegions$region
+  hits <- t(sf::st_intersects(fiaRegions, geom, sparse = FALSE))
+  nHits <- rowSums(hits)
+  if (any(nHits == 0)) {
+    stop("the following polygons do not fall within any USFS region in the conterminous US (northern, southern, rockymountain, pacificnw): ",
+         paste(which(nHits == 0), collapse = ", "))
+  }
+  region <- regionNames[max.col(hits, ties.method = "first")]
+
+  # Overlap areas are only needed for polygons that touch multiple regions
+  multi <- which(nHits > 1)
+  spans <- integer(0)
+  spanNames <- character(0)
+  for (i in multi) {
+    indx <- which(hits[i, ])
+    overlap <- vapply(indx, function(j) {
+      inter <- suppressWarnings(sf::st_intersection(sf::st_geometry(fiaRegions)[j], geom[i]))
+      sum(as.numeric(sf::st_area(inter)))
+    }, numeric(1))
+    region[i] <- regionNames[indx[which.max(overlap)]]
+    if (1 - max(overlap) / sum(overlap) > tol) {
+      spans <- c(spans, i)
+      # Regions ordered by overlap, for the error message
+      spanNames <- c(spanNames, paste(regionNames[indx[order(-overlap)]][sort(-overlap) < 0],
+                                      collapse = " and "))
+    }
+  }
+  if (length(spans) > 0) {
+    stop("each polygon must fall within a single USFS region. The following polygons span multiple regions: ",
+         paste0(spans, " (", spanNames, ")", collapse = ", "))
+  }
+
+  return(region)
+}
+
+# Area of a single pixel of a projected raster in acres. Used in carbonSAE(). 
+pixelAcres <- function(r) {
+  if (terra::is.lonlat(r)) {
+    stop("pixel area can not be calculated for rasters in a geographic (longitude/latitude) coordinate reference system")
+  }
+  # linearUnits() gives the length of one map unit in meters.
+  prod(terra::res(r)) * terra::linearUnits(r)^2 / 4046.8564224
 }
 

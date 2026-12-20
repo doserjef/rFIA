@@ -212,6 +212,63 @@ test_that("growMort() bySpecies nPlots_TREE varies by species (RI)", {
   expect_gt(length(unique(out$nPlots_TREE)), 1)
 })
 
+# Non-TI method (SMA/LMA/EMA/ANNUAL) internal consistency -------------------
+# EVALIDator has no equivalent for these methods, so these tests check
+# growMort()'s internal identities and bounded agreement with TI (see tpa.md
+# for why the methods are never exactly equal). They are placed before the
+# EVALIDator section, out of numeric order, so that they still run when the
+# FIADB-API is unreachable.
+#
+# They guard against a bug in handlePops() (R/util.R), which counted rows
+# rather than unique plots when computing annual plot counts. growMort() is the
+# only estimator that uses three evaluation types at once (GROW, MORT, REMV),
+# so each plot was counted three times and all non-TI totals were about a third
+# of the correct value. See test-util.R for a direct check of the counts.
+nonTIMethods <- c('SMA', 'LMA', 'EMA', 'ANNUAL')
+for (st in states) {
+  ti <- as.data.frame(growMort(dbs[[st]], totals = TRUE))
+  nonTI <- lapply(nonTIMethods, \(m) as.data.frame(growMort(dbs[[st]], totals = TRUE, method = m)))
+  names(nonTI) <- nonTIMethods
+
+  # Test 22 -----------------------------
+  # Forest area is stable through time, so AREA_TOTAL should be close to TI for
+  # every method. Observed differences were at most 7% (RI, SMA). Single panels
+  # are noisier, so ANNUAL is checked using the median across panels.
+  test_that(paste("growMort() non-TI AREA_TOTAL agrees with TI within a bounded tolerance (", st, ")"), {
+    for (m in nonTIMethods) {
+      expect_equal(median(nonTI[[m]]$AREA_TOTAL), ti$AREA_TOTAL, tolerance = 0.15,
+                   label = paste(st, m, "AREA_TOTAL"))
+    }
+  })
+
+  # Test 23 -----------------------------
+  # Same check for tree totals. SMA only, since LMA/EMA/ANNUAL weight recent
+  # panels more heavily and can differ from TI when rates change through time
+  # (e.g., recent mortality in OR). Observed differences were at most 10% (RI).
+  test_that(paste("growMort() SMA tree totals agree with TI within a bounded tolerance (", st, ")"), {
+    expect_equal(nonTI$SMA$RECR_TOTAL, ti$RECR_TOTAL, tolerance = 0.15)
+    expect_equal(nonTI$SMA$MORT_TOTAL, ti$MORT_TOTAL, tolerance = 0.15)
+    expect_equal(nonTI$SMA$nPlots_TREE, ti$nPlots_TREE)
+    expect_equal(nonTI$SMA$nPlots_AREA, ti$nPlots_AREA)
+  })
+
+  # Test 24 -----------------------------
+  # Totals are consistent with per-acre estimates, and net change equals its
+  # components (see Test 9), under every non-TI method.
+  test_that(paste("growMort() internal identities hold under non-TI methods (", st, ")"), {
+    for (m in nonTIMethods) {
+      out <- nonTI[[m]]
+      for (v in c('RECR', 'MORT', 'REMV', 'GROW', 'CHNG')) {
+        expect_equal(out[[paste0(v, '_TOTAL')]] / out$AREA_TOTAL, out[[paste0(v, '_TPA')]],
+                     tolerance = 1e-9, label = paste(st, m, v))
+      }
+      expect_equal(out$GROW_TPA + out$RECR_TPA - out$MORT_TPA - out$REMV_TPA, out$CHNG_TPA,
+                   tolerance = 1e-6, label = paste(st, m, "CHNG identity"))
+    }
+    expect_gt(nrow(nonTI$ANNUAL), 1) # one row per panel, not pooled
+  })
+}
+
 # Numeric validation against EVALIDator ------------------------------------
 # Reference values are fetched live from the FIADB-API `fullreport` endpoint
 # (see core_references/validation/fetch_evalidator.R and

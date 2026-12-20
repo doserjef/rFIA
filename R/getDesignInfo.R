@@ -116,20 +116,26 @@ getDesignInfo <- function(db,
     # Drop all periodic inventories. Note that since YEAR is END_INVYR, this still 
     # maintains certain plots sampled prior to 2003. 
     dplyr::filter(YEAR >= 2003) %>%
+    # An evaluation can have multiple types (e.g., GROW, MORT, and REMV), giving 
+    # one row per EVAL_TYP. The design info is intentionally repeated for each 
+    # type, so the following joins are many-to-many.
     # Join estimation unit
     dplyr::left_join(dplyr::select(db$POP_ESTN_UNIT, ESTN_UNIT_CN = CN,
-                                   P1PNTCNT_EU, AREA_USED, EVAL_CN), by = 'EVAL_CN') %>%
+                                   P1PNTCNT_EU, AREA_USED, EVAL_CN), by = 'EVAL_CN',
+                     relationship = 'many-to-many') %>%
     # Join stratum
     dplyr::left_join(dplyr::select(db$POP_STRATUM, ESTN_UNIT_CN,
                                    STRATUM_CN = CN, P1POINTCNT,
                                    P2POINTCNT, ADJ_FACTOR_MICR,
                                    ADJ_FACTOR_SUBP, ADJ_FACTOR_MACR),
-                     by = c('ESTN_UNIT_CN')) %>%
+                     by = c('ESTN_UNIT_CN'),
+                     relationship = 'many-to-many') %>%
     # Proportionate size of strata w/in estimation units
     dplyr::mutate(STRATUM_WGT = P1POINTCNT / P1PNTCNT_EU) %>%
     # Join plots to stratum
     dplyr::left_join(dplyr::select(db$POP_PLOT_STRATUM_ASSGN, PLT_CN, STRATUM_CN,
-                                   UNITCD, COUNTYCD, PLOT), by = 'STRATUM_CN') %>%
+                                   UNITCD, COUNTYCD, PLOT), by = 'STRATUM_CN',
+                     relationship = 'many-to-many') %>%
     dplyr::mutate(pltID = stringr::str_c(UNITCD, STATECD, COUNTYCD, PLOT, sep = "_")) %>%
     dplyr::select(STATECD, YEAR, EVAL_TYP, EVALID, EVAL_TYP, ESTN_METHOD,
                   ESTN_UNIT_CN, AREA_USED,
