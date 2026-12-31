@@ -40,31 +40,32 @@ Modeling and Software](https://doi.org/10.1016/j.envsoft.2020.104664)
 
 ## Functionality
 
-| `rFIA` Function | Description |
-|----|----|
-| `area()` | Estimate land area in various classes |
-| `areaChange()` | Estimate annual change in land area in various classes |
-| `biomass()` | Estimate biomass and carbon stocks of standing trees |
-| `carbon()` | Estimate carbon stocks by IPCC forest carbon pools |
-| `customPSE()` | Estimate custom variables |
-| `clipFIA()` | Spatial & temporal queries for FIA data |
-| `diversity()` | Estimate diversity indices (e.g. species diversity) |
-| `dwm()` | Estimate volume, biomass, and carbon stocks of down woody material |
-| `findEVALID()` | Find EVALIDs used in the FIADB |
-| `fsi()` | Estimate forest stability index for live tree populations |
-| `getDesignInfo()` | Summarize attributes of FIA’s post-stratified inventories |
-| `getFIA()` | Download FIA data, load into R, and optionally save to disk |
-| `growMort()` | Estimate recruitment, mortality, and harvest rates |
-| `intersectFIA()` | Join attributes of a spatial polygon(s) to FIA’s PLOT table |
-| `invasive()` | Estimate areal coverage of invasive species |
-| `plotFIA()` | Produce static & animated plots of FIA summaries |
-| `readFIA()` | Load FIA database into R environment from disk |
-| `seedling()` | Estimate seedling abundance (TPA) |
-| `standStruct()` | Estimate forest structural stage distributions |
-| `tpa()` | Estimate abundance of standing trees (TPA & BAA) |
-| `vitalRates()` | Estimate live tree growth rates |
-| `volume()` | Estimate merchantable volume of standing trees |
-| `writeFIA()` | Write in-memory FIA Database to disk |
+| `rFIA` Function   | Description                                                        |
+|-------------------|--------------------------------------------------------------------|
+| `area()`          | Estimate land area in various classes                              |
+| `areaChange()`    | Estimate annual change in land area in various classes             |
+| `biomass()`       | Estimate biomass and carbon stocks of standing trees               |
+| `carbon()`        | Estimate carbon stocks by IPCC forest carbon pools                 |
+| `carbonSAE()`     | Estimate carbon stocks for small areas via model-based inference   |
+| `customPSE()`     | Estimate custom variables                                          |
+| `clipFIA()`       | Spatial & temporal queries for FIA data                            |
+| `diversity()`     | Estimate diversity indices (e.g. species diversity)                |
+| `dwm()`           | Estimate volume, biomass, and carbon stocks of down woody material |
+| `findEVALID()`    | Find EVALIDs used in the FIADB                                     |
+| `fsi()`           | Estimate forest stability index for live tree populations          |
+| `getDesignInfo()` | Summarize attributes of FIA’s post-stratified inventories          |
+| `getFIA()`        | Download FIA data, load into R, and optionally save to disk        |
+| `growMort()`      | Estimate recruitment, mortality, and harvest rates                 |
+| `intersectFIA()`  | Join attributes of a spatial polygon(s) to FIA’s PLOT table        |
+| `invasive()`      | Estimate areal coverage of invasive species                        |
+| `plotFIA()`       | Produce static & animated plots of FIA summaries                   |
+| `readFIA()`       | Load FIA database into R environment from disk                     |
+| `seedling()`      | Estimate seedling abundance (TPA)                                  |
+| `standStruct()`   | Estimate forest structural stage distributions                     |
+| `tpa()`           | Estimate abundance of standing trees (TPA & BAA)                   |
+| `vitalRates()`    | Estimate live tree growth rates                                    |
+| `volume()`        | Estimate merchantable volume of standing trees                     |
+| `writeFIA()`      | Write in-memory FIA Database to disk                               |
 
 ## Installation
 

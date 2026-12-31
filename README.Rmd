@@ -34,6 +34,7 @@ _**To cite**_ `rFIA`, please refer to the publication in [Environmental Modeling
 |`areaChange()`   | Estimate annual change in land area in various classes               |
 |`biomass()`      | Estimate biomass and carbon stocks of standing trees                 |
 |`carbon()`       | Estimate carbon stocks by IPCC forest carbon pools                   |
+|`carbonSAE()`    | Estimate carbon stocks for small areas via model-based inference     |
 |`customPSE()`    | Estimate custom variables                                            |
 |`clipFIA()`      | Spatial & temporal queries for FIA data                              |
 |`diversity()`    | Estimate diversity indices (e.g. species diversity)                  |
