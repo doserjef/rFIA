@@ -10,8 +10,8 @@ carbonSAE <- function(polys, years, pool, uncertainty, version) {
   # Check if years is a valid year
   # NOTE: the currently valid years are hardcoded in and must be updated 
   #       anytime the underlying SAE models are run. 
-  if (sum(!(years %in% 2001:2025)) > 0) {
-    stop("currently valid prediction years are 2001-2025")
+  if (sum(!(years %in% 2002:2024)) > 0) {
+    stop("currently valid prediction years are 2002-2024")
   }
   # Check carbon pool is supported and get code that is used in file names. 
   if (missing(pool)) {
@@ -33,10 +33,18 @@ carbonSAE <- function(polys, years, pool, uncertainty, version) {
   if (!(uncertainty %in% c(TRUE, FALSE))) {
     stop("value for uncertainty is not valid. Please set it to TRUE if uncertainty estimates are desired or FALSE if they are not desired.")
   }
+  # Warn about estimates in the early years (prior to 2007)
+  if (any(years < 2007)) {
+    message("estimates in early years (2002-2006) should be used with caution, particularly in the Pacific Northwest, Rocky Mountain, and parts of the Northern (Midwest and Great Plains) regions.\n")
+  }
  
   # Determine USFS region -------------------------------------------------
-  # One value per polygon: northern, southern, rockymountain, or pacificnw. 
+  # One value per polygon: northern, southern, rockymount, or pacificnw. 
   region <- getPolyRegion(polys)
+  # Warn about estimates in the later years (2022 and beyond) in the western regions
+  if (any(years >= 2022) && any(region %in% c("pacificnw", "rockymount"))) {
+    message("estimates in later years (2022 and beyond) should be used with caution in the Pacific Northwest and Rocky Mountain regions.\n")
+  }
 
   # Set up GDAL config ----------------------------------------------------
   # This must happen before the COGs are opened with terra::rast(), otherwise 

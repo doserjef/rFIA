@@ -2055,7 +2055,7 @@ pull_all_states <- function(con, schema) {
   return(allStates$STATEAB)
 }
 
-# Determine the USFS region (northern, southern, rockymountain, pacificnw) that
+# Determine the USFS region (northern, southern, rockymount, pacificnw) that
 # each polygon falls in. Region boundaries are stored in the internal fiaRegions
 # object (see data-raw/fiaRegions.R). Returns a character vector with one element
 # per polygon. Only CONUS is supported. Polygons that span multiple regions are not
@@ -2085,7 +2085,7 @@ getPolyRegion <- function(polys, tol = 0.01) {
   hits <- t(sf::st_intersects(fiaRegions, geom, sparse = FALSE))
   nHits <- rowSums(hits)
   if (any(nHits == 0)) {
-    stop("the following polygons do not fall within any USFS region in the conterminous US (northern, southern, rockymountain, pacificnw): ",
+    stop("the following polygons do not fall within any USFS region in the conterminous US (northern, southern, rockymount, pacificnw): ",
          paste(which(nHits == 0), collapse = ", "))
   }
   region <- regionNames[max.col(hits, ties.method = "first")]

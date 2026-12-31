@@ -7,7 +7,7 @@ box <- function(lon, lat, d = 0.1) {
 test_that("getPolyRegion() assigns each polygon to the correct region", {
   polys <- c(box(-75, 43), box(-79, 35.5), box(-105.5, 40), box(-122, 44),
              box(-100, 31), box(-100, 47))
-  expected <- c("northern", "southern", "rockymountain", "pacificnw",
+  expected <- c("northern", "southern", "rockymount", "pacificnw",
                 "southern", "northern")
   expect_equal(rFIA:::getPolyRegion(polys), expected)
   # Same answer across input classes and coordinate reference systems
